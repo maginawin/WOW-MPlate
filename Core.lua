@@ -87,6 +87,27 @@ local function ApplyCastBarFontSize(unitFrame)
     end
 end
 
+local function ApplyCastTargetLayout(unitFrame)
+    local castBar = unitFrame.CastBarsContainer and unitFrame.CastBarsContainer.castBar
+    local target = castBar and castBar.CastTargetNameText
+    if not target then return end
+
+    if castBar.classicStyleCastBar then
+        if target.mplateRestoreWordWrap then
+            target:SetWordWrap(true)
+            target.mplateRestoreWordWrap = nil
+        end
+        return
+    end
+
+    -- Keep Blizzard's LEFT anchor after the spell name and let the text size itself.
+    target:ClearPoint("RIGHT")
+    if target:CanWordWrap() then
+        target:SetWordWrap(false)
+        target.mplateRestoreWordWrap = true
+    end
+end
+
 local function ApplyLevelFontSize(unitFrame)
     local size = MPlateDB.levelFontSize or (NamePlateSetupOptions and NamePlateSetupOptions.levelFontHeight)
     if not size then return end
@@ -338,6 +359,7 @@ hooksecurefunc(NamePlateUnitFrameMixin, "UpdateAnchors", function(self)
     if unitId then
         CallSafely("ApplyEnemyNameWidth", ApplyEnemyNameWidth, self, unitId)
     end
+    CallSafely("ApplyCastTargetLayout", ApplyCastTargetLayout, self)
     CallSafely("ApplyHealthTextOffset", ApplyHealthTextOffset, self)
     CallSafely("ApplyHealthBarHeight", ApplyHealthBarHeight, self)
     CallSafely("ApplyHealthBarBorder", ApplyHealthBarBorder, self)

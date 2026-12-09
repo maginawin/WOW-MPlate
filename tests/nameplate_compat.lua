@@ -2,6 +2,7 @@
 -- lua tests/nameplate_compat.lua path/to/Blizzard_NamePlateUnitFrame.lua retail
 -- lua tests/nameplate_compat.lua path/to/Blizzard_NamePlateUnitFrame.lua forever
 -- Optional third argument: Camelot/Blizzard_NamePlateLevelFrame.lua to verify target/focus transitions.
+-- Optional fourth argument: Blizzard_NamePlateCastingBar.lua to verify cast target layout (use "" for no level file).
 -- Uses Blizzard's real UpdateAnchors; mocks only the game frame/API boundary.
 local sourcePath, client = arg[1], arg[2]
 assert(sourcePath and (client == "retail" or client == "forever"), "Supply UI source path and retail/forever")
@@ -12,6 +13,13 @@ local updateAnchors = assert(source:match("(function NamePlateUnitFrameMixin:Upd
 
 local methods = {}
 function methods:ClearAllPoints() self.points = {} end
+function methods:ClearPoint(point)
+    for index, anchor in ipairs(self.points) do
+        if anchor[1] == point then table.remove(self.points, index); return end
+    end
+end
+function methods:CanWordWrap() return self.wordWrap ~= false end
+function methods:SetWordWrap(value) self.wordWrap = value end
 function methods:SetPoint(point, relativeTo, relativePoint, x, y)
     local value = { point, relativeTo, relativePoint, x or 0, y or 0 }
     for index, old in ipairs(self.points) do
@@ -52,7 +60,8 @@ NamePlateConstants = {
     TARGET_BORDER_COLOR = { r = 1, g = 1, b = 1 },
     FOCUS_TARGET_BORDER_COLOR = { r = 1, g = 0, b = 0 },
 }
-if arg[3] then assert(loadfile(arg[3]))() end
+local levelSourcePath = arg[3] ~= "" and arg[3]
+if levelSourcePath then assert(loadfile(levelSourcePath))() end
 NamePlateUnitFrameMixin = {}
 local getFontObject = source:match("(local function GetNamePlateFontObject%(setupOptions%).-\nend)") or ""
 local applyFrameOptions = assert(source:match("(function NamePlateUnitFrameMixin:ApplyFrameOptions%(setupOptions, frameOptions%).-)\nfunction NamePlateUnitFrameMixin:"))
@@ -127,7 +136,7 @@ local function frame(showOnlyName, level)
     if client == "forever" then
         unit.PlayerLevelDiffFrame.highLevelTexture = node()
         unit.PlayerLevelDiffFrame.highLevelTexture:SetAlpha(1)
-        if arg[3] then
+        if levelSourcePath then
             for _, method in ipairs({ "IsTarget", "SetIsTarget", "IsFocus", "SetIsFocus", "UpdateSelectionBorder" }) do
                 unit.PlayerLevelDiffFrame[method] = NameplateLevelFrameMixin[method]
             end
@@ -210,7 +219,7 @@ for style = 1, 3 do
                 assertLevelBackground(unit)
                 assert(unit.PlayerLevelDiffFrame.playerLevelDiffText.fontSize == (client == "forever" and 24 or nil))
             end
-            if client == "forever" and arg[3] then
+            if client == "forever" and levelSourcePath then
                 local badge = unit.PlayerLevelDiffFrame
                 badge:SetIsTarget(true)
                 assert(badge.selectedBorder:IsShown())
@@ -259,6 +268,44 @@ for style = 1, 3 do
             cases = cases + 1
         end
     end
+end
+
+if arg[4] then
+    CreateFromMixins = function() return {} end
+    assert(loadfile(arg[4]))()
+    local unit = frame(false, false)
+    local bar = unit.CastBarsContainer.castBar
+    bar.ApplyStyleAndAnchoring = NamePlateCastingBarMixin.ApplyStyleAndAnchoring
+    bar.GetParent = function() return unit.CastBarsContainer end
+    for _, key in ipairs({ "Border", "BorderShield", "CastTargetIndicator", "Icon", "Background", "ImportantCastIndicator" }) do
+        bar[key] = node()
+    end
+    bar.Background.SetColorTexture = function() end
+    bar.Border.Hide = function(self) self:SetShown(false) end
+    bar.Border.Show = function(self) self:SetShown(true) end
+    local target = bar.CastTargetNameText
+    for _, initialWrap in ipairs({ true, false }) do
+        target:SetWordWrap(initialWrap)
+        for _, inside in ipairs({ true, false }) do
+            NamePlateSetupOptions.spellNameInsideCastBar = inside
+            NamePlateSetupOptions.useClassicCastBar = false
+            originalUpdateAnchors(unit)
+            equalPoints(target.points, { { "LEFT", bar.Text, "RIGHT", 2, 0 }, { "RIGHT", bar, "RIGHT", -4, 0 } })
+            for _, token in ipairs({ "nameplate1", "nameplate2" }) do
+                unit.unit = token
+                frames = { { namePlateUnitToken = token, UnitFrame = unit } }
+                MPlateDB.castBarFontSize = token == "nameplate1" and 12 or 32
+                ns:RefreshAllNameplates()
+                equalPoints(target.points, { { "LEFT", bar.Text, "RIGHT", 2, 0 } })
+                assert(not target:CanWordWrap() and target.fontSize == MPlateDB.castBarFontSize)
+            end
+            NamePlateSetupOptions.useClassicCastBar = true
+            unit:UpdateAnchors()
+            equalPoints(target.points, { { "TOPRIGHT", bar, "BOTTOMRIGHT", 0, 0 } })
+            assert(target:CanWordWrap() == initialWrap)
+        end
+    end
+    print(client .. ": cast target layout, reuse, font size and style switches passed")
 end
 
 -- SavedVariables load: old data needs no migration; explicit sizes survive load.
