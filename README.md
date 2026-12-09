@@ -62,7 +62,7 @@ through **Reset All** reports that it was skipped.
 
 ## Requirements
 
-- World of Warcraft Retail 12.1.0 / 12.1.5 (Midnight), or WoW Forever 1.60.1
+- World of Warcraft Retail 12.1.0 / 12.1.5 / 12.1.7 (Midnight), or WoW Forever 1.60.1
 - The same addon files support both clients and preserve each client's default nameplate layout.
 
 ## Compatibility checks

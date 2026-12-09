@@ -57,6 +57,7 @@ NamePlateUnitFrameMixin = {}
 local getFontObject = source:match("(local function GetNamePlateFontObject%(setupOptions%).-\nend)") or ""
 local applyFrameOptions = assert(source:match("(function NamePlateUnitFrameMixin:ApplyFrameOptions%(setupOptions, frameOptions%).-)\nfunction NamePlateUnitFrameMixin:"))
 assert(loadstring("local CAST_BAR_SPARK_EXTRA_HEIGHT = 8\n" .. getFontObject .. "\n" .. applyFrameOptions))()
+local originalApplyFrameOptions = NamePlateUnitFrameMixin.ApplyFrameOptions
 CompactUnitFrame_SetOptionTable = function() end
 TextureKitConstants = { IgnoreAtlasSize = true }
 assert(loadstring(updateAnchors))()
@@ -228,11 +229,17 @@ for style = 1, 3 do
             -- Exercise the actual Blizzard reset path, including style/size changes.
             NamePlateSetupOptions.levelFontHeight = 12.5
             NamePlateSetupOptions.healthBarFontHeight = 17.5
+            -- Retail 12.1.7 now sizes its difficulty text here. Compare against
+            -- the loaded client's own behavior for this separate indicator.
+            local baseline = frame(onlyName, level)
+            baseline.UpdateAnchors = originalUpdateAnchors
+            originalApplyFrameOptions(baseline, NamePlateSetupOptions, {})
+            local defaultBadgeSize = baseline.PlayerLevelDiffFrame.playerLevelDiffText.fontSize
             NamePlateUnitFrameMixin.ApplyFrameOptions(unit, NamePlateSetupOptions, {})
             assert(unit.LevelFrame.LevelText.fontSize == 24)
             assertHealthSize(unit, 24)
             assert(unit.name.fontSize == 22 and unit.CastBarsContainer.castBar.Text.fontSize == 18)
-            assert(unit.PlayerLevelDiffFrame.playerLevelDiffText.fontSize == (client == "forever" and 24 or nil))
+            assert(unit.PlayerLevelDiffFrame.playerLevelDiffText.fontSize == (client == "forever" and 24 or defaultBadgeSize))
             -- Restore defaults; also verify friendly name widths are untouched.
             MPlateDB = { fontSize = {} }
             ns:RefreshAllNameplates()
@@ -243,7 +250,7 @@ for style = 1, 3 do
             assert(unit.LevelFrame.LevelText.fontSize == 12.5)
             assertHealthSize(unit, 17.5)
             assertLevelBackground(unit)
-            assert(unit.PlayerLevelDiffFrame.playerLevelDiffText.fontSize == (client == "forever" and 12.5 or nil))
+            assert(unit.PlayerLevelDiffFrame.playerLevelDiffText.fontSize == (client == "forever" and 12.5 or defaultBadgeSize))
             unit.unit = "nameplateFriend"
             frames[1].namePlateUnitToken = unit.unit
             MPlateDB.enemyNameWidthIncrease = 40

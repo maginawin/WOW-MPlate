@@ -1,4 +1,4 @@
-## Interface: 120100, 120105, 16001
+## Interface: 120100, 120105, 120107, 16001
 ## Title: MPlate
 ## Notes: Customize nameplate text size, health bar size, and border visibility.
 ## Notes-zhCN: 自定义姓名板文字大小、生命条尺寸和边框显隐。
